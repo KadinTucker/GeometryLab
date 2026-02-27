@@ -48,14 +48,16 @@ def point_inside_polygon(point: vg.Point, polygon: vg.Polygon) -> bool:
     Checks whether a point is inside a polygon.
     This is equivalent to that a segment starting outside the polygon and ending at the point intersects
     an odd number of edges of the polygon.
-    We check with the semiline ((0, y), (x, y))
-    TODO: allow for polygons with negative x coordinates.
+    TODO: allow for intersections with vertices as well
     :param point: the x-coordinate of the point
     :param polygon: the polygon, as a list of vertices.
     :return: a boolean indicating whether the point lies inside the polygon
     """
+    if len(polygon.vertices) == 0:
+        return False
     num_intersects = 0
-    semiline = vg.Segment(vg.Point(0, point.y), point)
+    min_x = min([v.x for v in polygon.vertices])
+    semiline = vg.Segment(vg.Point(min_x - 1, point.y), point)
     for s in polygon.segments:
         if segment_intersects_segment(s, semiline):
             num_intersects += 1

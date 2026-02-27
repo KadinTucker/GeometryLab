@@ -66,17 +66,19 @@ class LineString:
         super().__init__()
         self.type = GeometryType.LINESTRING
         self.vertices = vertices
-        self.segments = [Segment(vertices[i], vertices[i+1]) for i in range(len(vertices) - 1)]
+        self.segments = []
+        self.rebuild_segments()
+
+    def rebuild_segments(self):
+        self.segments = [Segment(self.vertices[i], self.vertices[i + 1]) for i in range(len(self.vertices) - 1)]
 
     def append_vertex(self, vertex: Point):
         self.vertices.append(vertex)
-        if len(self.vertices) > 1:
-            self.segments.append(Segment(self.vertices[-2], vertex))
+        self.rebuild_segments()
 
     def insert_vertex(self, vertex: Point, index):
         self.vertices.insert(index, vertex)
-        self.segments.insert(index - 1, Segment(self.vertices[index - 1], self.vertices[index]))
-        self.segments[index] = Segment(self.vertices[index], self.vertices[index + 1])
+        self.rebuild_segments()
 
     def reverse(self):
         self.vertices.reverse()
@@ -99,13 +101,11 @@ class Polygon(LineString):
     def __init__(self, vertices: list[Point]):
         super().__init__(vertices)
         self.type = GeometryType.POLYGON
-        self.segments = [Segment(vertices[i-1], vertices[i]) for i in range(len(vertices))]
+        self.segments = []
+        self.rebuild_segments()
 
-    def append_vertex(self, vertex: Point):
-        self.vertices.append(vertex)
-        self.segments.insert(0, Segment(vertex, self.vertices[0]))
-        if len(self.vertices) > 1:
-            self.segments[-1] = Segment(self.vertices[-2], self.vertices[-1])
+    def rebuild_segments(self):
+        self.segments = [Segment(self.vertices[i-1], self.vertices[i]) for i in range(len(self.vertices))]
 
     def change_zero_vertex(self, to_index):
         if to_index >= len(self.vertices) or to_index < 0:

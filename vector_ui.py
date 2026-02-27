@@ -27,7 +27,7 @@ class VectorWindow:
         self.world_origin = (0, 0)
         self.world_extent = (100, 100)
         self.pixel_origin = (0, 0)
-        self.pixel_extent = (300, 300)
+        self.pixel_extent = (100, 100)
         self.objects = []
         self.colors = []
         self.selected = -1
@@ -47,11 +47,14 @@ class VectorWindow:
 
     def draw(self, surface):
         if self.selected != -1:
-            self.draw_object(self.objects[self.selected], surface, (255, 255, 0), 8)
+            if self.objects[self.selected].type == vg.GeometryType.POLYGON:
+                draw_linestring(self.objects[self.selected], surface, (255, 255, 0), 8, self.transform)
+            else:
+                self.draw_object(self.objects[self.selected], surface, (255, 255, 0), 8)
         for idx, obj in enumerate(self.objects):
             self.draw_object(obj, surface, self.colors[idx], 5)
 
-    def point_near_object(self, pixel_point, obj, tolerance=3):
+    def point_near_object(self, pixel_point, obj, tolerance=6):
         world_point = self.detransform(pixel_point)
         world_tolerance = tolerance * self.world_extent[0] / self.pixel_extent[0]
         if obj.type == vg.GeometryType.POINT:

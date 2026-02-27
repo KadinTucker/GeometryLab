@@ -135,3 +135,14 @@ def distance_point_segment(point: vg.Point, segment: vg.Segment):
     elif sp >= segment.get_length():
         return distance_point_point(segment.p2, point)
     return distance_point_line(point, segment)
+
+def distance_point_linestring(point: vg.Point, linestring: vg.LineString):
+    return min([distance_point_segment(point, segment) for segment in linestring.segments])
+
+def distance_segment_segment(segment_1: vg.Segment, segment_2: vg.Segment):
+    return min(distance_point_segment(segment_1.p1, segment_2), distance_point_segment(segment_1.p2, segment_2))
+
+def distance_linestring_linestring(linestring_1: vg.LineString, linestring_2: vg.LineString):
+    # TODO: include some sort of indexing structure to speed this up.
+    return min([distance_segment_segment(segment_1, segment_2)
+                for segment_1 in linestring_1.segments for segment_2 in linestring_2.segments])

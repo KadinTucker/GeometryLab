@@ -10,88 +10,42 @@ class DataType(Enum):
     PERIODIC = 6  # Rational-like, but where x + T == x for some nonzero period T. Must be templated.
     TEXT = 7  # Arbitrary strings supported for e.g. remarks; discouraged in favour of nominal/ordinal with templates.
 
-# NOTE: consider using the Python base library numbers.py for base level implementation
-
-class DataValue:
+class DataTemplate:
 
     def __init__(self):
-        self.dtype = DataType.TYPE_UNKNOWN
+        self.DataType = DataType.TYPE_UNKNOWN
 
-class QuietNull:
-
-    """
-    A "Quiet Null" that acts as though it is a missing data value and is ignored in operations
-    The quiet null QN satisfies the following:
-     - QN == X -> False
-     - QN != X -> True
-     - QN op X -> X, for all binary operations 'op'.
-    """
-
-    def __init__(self):
-        self.dtype = DataType.TYPE_UNKNOWN
-
-    def __eq__(self, other):
-        return False
-
-    def __ne__(self, other):
+    def is_valid(self, value):
+        """
+        Returns whether the input value is a valid key for this data template
+        """
         return True
 
-    def __lt__(self, other):
-        return True
+    def portray(self, value):
+        return value
 
-    def __gt__(self, other):
-        return True
+    def is_eq(self, val1, val2):
+        return val1 == val2
 
-    def __le__(self, other):
-        return True
+    def compare(self, val1, val2):
+        return 0 if val1 == val2 else -1 if val1 < val2 else 1
 
-    def __ge__(self, other):
-        return True
 
-    def __add__(self, other):
-        return other
-
-    def __sub__(self, other):
-        return other
-
-    def __mul__(self, other):
-        return other
-
-    def __truediv__(self, other):
-        return other
-
-    def __floordiv__(self, other):
-        return other
-
-    def __mod__(self, other):
-        return other
-
-    def __pow__(self, other):
-        return other
-
-    def __neg__(self):
-        return self
-
-    def __pos__(self):
-        return self
-
-    def __abs__(self):
-        return self
-
-    def __invert__(self):
-        return self
-
-class NominalTemplate:
+class NominalTemplate(DataTemplate):
 
     """
     A nominal template can also act as an ordinal template
     where the key's value determines its order through the key order
+    The key 0 is reserved for a default value
     """
 
     def __init__(self, template_name):
+        super().__init__()
+        self.DataType = DataType.NOMINAL
+        # CONSIDER: using pandas dataframes for nominal class definitions.
         self.template_name = template_name
-        self.keys: list[int] = []  # TODO: should be a search tree.
-        self.names: dict[int, str] = {}
+        self.keys: list[int] = [0]  # TODO: should be a search tree.
+        self.names: dict[int, str] = {0: "N/A"}
 
     def add_key(self, key: int, name: str):
         self.keys.append(key)
@@ -108,42 +62,23 @@ class NominalTemplate:
                 return
         raise KeyError(f"key '{old_key}' not in template")
 
-class NominalValue(DataValue):
+    def portray(self, value):
+        if value in self.keys:
+            return self.names[value]
+        else:
+            raise KeyError(f"key '{value}' does not exist in template")
 
-    def __init__(self, value: int, template: NominalTemplate = None):
-        super().__init__()
-        self.dtype = DataType.NOMINAL
-        self.template = template
-        if template is not None:
-            if value not in template.keys:
-                raise ValueError(f"value '{value}' not in template")
-        self.value = value
+class TemplateGroup:
 
-    @staticmethod
-    def to(value: int, template=None):
-        return NominalValue(value, template)
+    def __init__(self, name, template_names):
+        self.group_name = name
+        self.template_names = template_names
+        self.data_templates: list[DataTemplate] = []
 
-    def __eq__(self, other):
-        return self.value == other.value and self.template is other.template
+    def add_template(self, to_add: DataTemplate, template_name: str):
+        self.data_templates.append(to_add)
+        self.template_names.append(template_name)
 
-    def __ne__(self, other):
-        return not self == other
-
-class OrdinalValue(NominalValue):
-
-    def __init__(self, value: int, template: NominalTemplate = None):
-        super().__init__(value, template)
-        self.dtype = DataType.ORDINAL
-
-    def __lt__(self, other):
-        return self.value < other.value and self.template is other.template
-
-    def __gt__(self, other):
-        return self.value > other.value and self.template is other.template
-
-    def __le__(self, other):
-        return self.value <= other.value and self.template is other.template
-
-    def __ge__(self, other):
-        return self.value >= other.value and self.template is other.template
+    def get_template_count(self):
+        return len(self.data_templates)
 

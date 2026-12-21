@@ -3,6 +3,7 @@ import random
 import sys
 
 import pygame
+import color as co
 import grid_rule as gr
 import transform as tf
 import vector_geom as vg
@@ -28,11 +29,12 @@ def draw_polygon(polygon, surface, color, transform_func):
     if len(polygon.vertices) >= 3:
         pygame.draw.polygon(surface, color, [transform_func(v.as_tuple()) for v in polygon.vertices])
 
-def draw_grid(grid, surface, color, transform_func):
+def draw_grid(grid, surface, colormap, transform_func):
     for r, c in grid:
-        draw_polygon(grid.get_support(r, c), surface, color, transform_func)
+        draw_polygon(grid.get_support(r, c), surface, colormap(grid.get_value(r, c)).as_tuple(), transform_func)
+
     for r, c in grid:
-        draw_linestring(grid.get_support(r, c), surface, color_invert(color), 2, transform_func)
+        draw_linestring(grid.get_support(r, c), surface, color_invert(colormap(grid.get_value(r, c)).as_tuple()), 2, transform_func)
 
 class VectorWindow:
 
@@ -134,6 +136,8 @@ if __name__ == '__main__':
     construct_mode = 0
 
     test_grid = gr.RasterGrid(vg.Point(15., 15.), 10, 10, 50, tf.SimilarityTransform(theta=-math.pi / 12))
+    for r, c in test_grid:
+        test_grid.set_value(r, c, random.random())
 
     while True:
         for event in pygame.event.get():
@@ -198,7 +202,7 @@ if __name__ == '__main__':
         display.fill((0, 0, 0))
         draw_surface = display.subsurface((v_window.pixel_origin, v_window.pixel_extent))
         v_window.draw(draw_surface)
-        draw_grid(test_grid, draw_surface, (255, 0, 0), v_window.transform_noorigin)
+        draw_grid(test_grid, draw_surface, co.tricolor2, v_window.transform_noorigin)
         pygame.draw.rect(display, (255, 255, 255), (v_window.pixel_origin, v_window.pixel_extent), 2)
         # Draw most recently placed point if not in point construct mode
         if construct_mode != 0:

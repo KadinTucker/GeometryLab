@@ -8,6 +8,8 @@ import transform as tf
 import vector_geom as vg
 import vector_query as vq
 
+ZOOM_RATE = 1.1
+
 def color_invert(in_color):
     return 255 - in_color[0], 255 - in_color[1], 255 - in_color[2]
 
@@ -34,11 +36,11 @@ def draw_grid(grid, surface, color, transform_func):
 
 class VectorWindow:
 
-    def __init__(self):
-        self.world_origin = (0, 0)
-        self.world_extent = (100, 100)
-        self.pixel_origin = (0, 0)
-        self.pixel_extent = (100, 100)
+    def __init__(self, world_origin, world_extent, pixel_origin, pixel_extent):
+        self.world_origin = world_origin
+        self.world_extent = world_extent
+        self.pixel_origin = pixel_origin
+        self.pixel_extent = pixel_extent
         self.objects = []
         self.colors = []
         self.selected = -1
@@ -48,18 +50,18 @@ class VectorWindow:
 
     def draw_object(self, obj, surface, color, size):
         if obj.type == vg.GeometryType.POINT:
-            draw_point(obj, surface, color, size, self.transform)
+            draw_point(obj, surface, color, size, self.transform_noorigin)
         elif obj.type == vg.GeometryType.SEGMENT:
-            draw_segment(obj, surface, color, size, self.transform)
+            draw_segment(obj, surface, color, size, self.transform_noorigin)
         elif obj.type == vg.GeometryType.LINESTRING:
-            draw_linestring(obj, surface, color, size, self.transform)
+            draw_linestring(obj, surface, color, size, self.transform_noorigin)
         elif obj.type == vg.GeometryType.POLYGON:
-            draw_polygon(obj, surface, color, self.transform)
+            draw_polygon(obj, surface, color, self.transform_noorigin)
 
     def draw(self, surface):
         if self.selected != -1:
             if self.objects[self.selected].type == vg.GeometryType.POLYGON:
-                draw_linestring(self.objects[self.selected], surface, (255, 255, 0), 8, self.transform)
+                draw_linestring(self.objects[self.selected], surface, (255, 255, 0), 8, self.transform_noorigin)
             else:
                 self.draw_object(self.objects[self.selected], surface, (255, 255, 0), 8)
         for idx, obj in enumerate(self.objects):
@@ -94,6 +96,16 @@ class VectorWindow:
                 self.pixel_origin[1] + (world_coord[1] - self.world_origin[1])
                 / self.world_extent[1] * self.pixel_extent[1])
 
+    def transform_noorigin(self, world_coord):
+        """
+        Transform that ignores pixel origin,
+        for e.g. drawing onto a subsurface.
+        """
+        return ((world_coord[0] - self.world_origin[0])
+                / self.world_extent[0] * self.pixel_extent[0],
+                (world_coord[1] - self.world_origin[1])
+                / self.world_extent[1] * self.pixel_extent[1])
+
     def detransform(self, pixel_coord):
         return ((pixel_coord[0] - self.pixel_origin[0]) * self.world_extent[0]
                 / self.pixel_extent[0] + self.world_origin[0],
@@ -105,7 +117,12 @@ class VectorWindow:
             delta = (self.clicked_location[0] - mouse[0], self.clicked_location[1] - mouse[1])
             ratio = (self.world_extent[0] / self.pixel_extent[0], self.world_extent[1] / self.pixel_extent[1])
             self.world_origin = (self.prior_world_origin[0] + delta[0] * ratio[0],
-                                 self.prior_world_origin[1] + delta[1] * ratio[0])
+                                 self.prior_world_origin[1] + delta[1] * ratio[1])
+
+    def set_world_origin(self, new_world_origin):
+        self.world_origin = new_world_origin
+        # if not self.is_dragged:
+        #     self.prior_world_origin = self.world_origin
 
 
 if __name__ == '__main__':
@@ -113,10 +130,10 @@ if __name__ == '__main__':
     display = pygame.display.set_mode((800, 600))
     clock = pygame.time.Clock()
 
-    v_window = VectorWindow()
+    v_window = VectorWindow((10, 10), (20, 20), (25, 25), (750, 550))
     construct_mode = 0
 
-    test_grid = gr.RasterGrid(vg.Point(50., 50.), 10, 10, 50, tf.SimilarityTransform(-math.pi / 12, 1.0))
+    test_grid = gr.RasterGrid(vg.Point(15., 15.), 10, 10, 50, tf.SimilarityTransform(-math.pi / 12, 1.0))
 
     while True:
         for event in pygame.event.get():
@@ -131,14 +148,16 @@ if __name__ == '__main__':
                     x, y = v_window.detransform(pygame.mouse.get_pos())
                     if construct_mode == 0:
                         v_window.objects.append(vg.Point(x, y))
-                        v_window.colors.append((random.randint(50, 255), random.randint(50, 255), random.randint(50, 255)))
+                        v_window.colors.append((random.randint(50, 255), random.randint(50, 255),
+                                                random.randint(50, 255)))
                     elif construct_mode == 1 or construct_mode == 2:
                         v_window.objects[-1].append_vertex(vg.Point(x, y))
                 # pressing v enters or exits linestring construction mode
                 elif event.key == pygame.K_v:
                     if construct_mode != 1:
                         v_window.objects.append(vg.LineString([]))
-                        v_window.colors.append((random.randint(50, 255), random.randint(50, 255), random.randint(50, 255)))
+                        v_window.colors.append((random.randint(50, 255), random.randint(50, 255),
+                                                random.randint(50, 255)))
                         construct_mode = 1
                     else:
                         construct_mode = 0
@@ -151,39 +170,41 @@ if __name__ == '__main__':
                     else:
                         construct_mode = 0
                 elif event.key == pygame.K_PLUS:
-                    # v_window.world_origin = (v_window.world_origin[0] + 10, v_window.world_origin[1] + 10)
-                    v_window.world_extent = (v_window.world_extent[0] - 20, v_window.world_extent[1] - 20)
-                    print(v_window.world_origin)
-                    print(v_window.world_extent)
-                    print(v_window.detransform((400, 300)))
+                    v_window.set_world_origin((v_window.world_origin[0] + (ZOOM_RATE - 1) / 2
+                                               * v_window.world_extent[0],
+                                              v_window.world_origin[1] + (ZOOM_RATE - 1) / 2
+                                               * v_window.world_extent[1]))
+                    v_window.world_extent = (v_window.world_extent[0] / ZOOM_RATE, v_window.world_extent[1] / ZOOM_RATE)
                 elif event.key == pygame.K_MINUS:
-                    # v_window.world_origin = (v_window.world_origin[0] - 10, v_window.world_origin[1] - 10)
-                    v_window.world_extent = (v_window.world_extent[0] + 20, v_window.world_extent[1] + 20)
-                    print(v_window.world_origin)
-                    print(v_window.world_extent)
-                    print(v_window.detransform((400, 300)))
+                    v_window.set_world_origin((v_window.world_origin[0] + (1 / ZOOM_RATE - 1) / 2
+                                               * v_window.world_extent[0],
+                                              v_window.world_origin[1] + (1 / ZOOM_RATE - 1) / 2
+                                               * v_window.world_extent[1]))
+                    v_window.world_extent = (v_window.world_extent[0] * ZOOM_RATE, v_window.world_extent[1] * ZOOM_RATE)
                 elif event.key == pygame.K_UP:
                     test_grid.transform.theta += 0.05
                 elif event.key == pygame.K_DOWN:
                     test_grid.transform.theta -= 0.05
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 v_window.select_object(pygame.mouse.get_pos())
+                v_window.prior_world_origin = v_window.world_origin
                 v_window.is_dragged = True
                 v_window.clicked_location = pygame.mouse.get_pos()
             elif event.type == pygame.MOUSEMOTION:
                 v_window.drag_pan(pygame.mouse.get_pos())
             elif event.type == pygame.MOUSEBUTTONUP:
                 v_window.is_dragged = False
-                v_window.prior_world_origin = v_window.world_origin
 
         display.fill((0, 0, 0))
-        v_window.draw(display)
-        draw_grid(test_grid, display, (255, 0, 0), v_window.transform)
+        draw_surface = display.subsurface((v_window.pixel_origin, v_window.pixel_extent))
+        v_window.draw(draw_surface)
+        draw_grid(test_grid, draw_surface, (255, 0, 0), v_window.transform_noorigin)
+        pygame.draw.rect(display, (255, 255, 255), (v_window.pixel_origin, v_window.pixel_extent), 2)
         # Draw most recently placed point if not in point construct mode
         if construct_mode != 0:
             if len(v_window.objects[-1].vertices) > 0:
-                draw_point(v_window.objects[-1].vertices[-1], display, (255, 0, 0), 5, v_window.transform)
+                draw_point(v_window.objects[-1].vertices[-1], draw_surface, (255, 0, 0), 5, v_window.transform_noorigin)
             if construct_mode == 2 and len(v_window.objects[-1].vertices) > 1:
-                draw_point(v_window.objects[-1].vertices[-2], display, (255, 255, 0), 5, v_window.transform)
+                draw_point(v_window.objects[-1].vertices[-2], draw_surface, (255, 255, 0), 5, v_window.transform_noorigin)
         pygame.display.update()
         clock.tick(20)

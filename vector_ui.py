@@ -133,7 +133,7 @@ if __name__ == '__main__':
     v_window = VectorWindow((10, 10), (20, 20), (25, 25), (750, 550))
     construct_mode = 0
 
-    test_grid = gr.RasterGrid(vg.Point(15., 15.), 10, 10, 50, tf.SimilarityTransform(-math.pi / 12, 1.0))
+    test_grid = gr.RasterGrid(vg.Point(15., 15.), 10, 10, 50, tf.SimilarityTransform(theta=-math.pi / 12))
 
     while True:
         for event in pygame.event.get():
@@ -182,9 +182,9 @@ if __name__ == '__main__':
                                                * v_window.world_extent[1]))
                     v_window.world_extent = (v_window.world_extent[0] * ZOOM_RATE, v_window.world_extent[1] * ZOOM_RATE)
                 elif event.key == pygame.K_UP:
-                    test_grid.transform.theta += 0.05
+                    test_grid.transform.set_theta(test_grid.transform._theta + 0.05)
                 elif event.key == pygame.K_DOWN:
-                    test_grid.transform.theta -= 0.05
+                    test_grid.transform.set_theta(test_grid.transform._theta - 0.05)
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 v_window.select_object(pygame.mouse.get_pos())
                 v_window.prior_world_origin = v_window.world_origin

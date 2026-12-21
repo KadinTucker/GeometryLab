@@ -47,8 +47,8 @@ class ColorMap:
 
     def __init__(self, knots, colors):
         if len(knots) != len(colors):
-            raise ValueError("Error creating colormap: Length of knots and colors must match")
-        # Pre-sort the knots, colors, so they need not be added as sorted
+            raise ValueError("Error creating colormap: Length of knots and vector_colors must match")
+        # Pre-sort the knots, vector_colors, so they need not be added as sorted
         idx = tuple(sorted([i for i in range(len(knots))], key=lambda k: knots[k]))
         self.knots = [knots[i] for i in idx]
         self.colors = [colors[i] for i in idx]

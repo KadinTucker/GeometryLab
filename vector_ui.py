@@ -36,21 +36,32 @@ def draw_grid(grid, surface, colormap, transform_func):
     for r, c in grid:
         draw_linestring(grid.get_support(r, c), surface, color_invert(colormap(grid.get_value(r, c)).as_tuple()), 2, transform_func)
 
-class VectorWindow:
+class GeometryWindow:
 
     def __init__(self, world_origin, world_extent, pixel_origin, pixel_extent):
         self.world_origin = world_origin
         self.world_extent = world_extent
         self.pixel_origin = pixel_origin
         self.pixel_extent = pixel_extent
-        self.objects = []
-        self.colors = []
+        self.vector_objects = []
+        self.vector_colors = []
+        self.grids = []
+        self.grid_colormaps = []
         self.selected = -1
         self.prior_world_origin = self.world_origin
         self.is_dragged = False
         self.clicked_location = self.pixel_origin
 
-    def draw_object(self, obj, surface, color, size):
+    def isometrize_extent(self, v_factor=1.0):
+        """
+        Adjusts the world extent so that its aspect ratio matches the pixel extent,
+        although adjusted by the v_factor to give a possible appearance of looking from above.
+        """
+        # For now: keep the x extent, and change the y extent
+        self.world_extent = (self.world_extent[0],
+                             self.world_extent[0] / self.pixel_extent[0] * self.pixel_extent[1] / v_factor)
+
+    def draw_vector_object(self, obj, surface, color, size):
         if obj.type == vg.GeometryType.POINT:
             draw_point(obj, surface, color, size, self.transform_noorigin)
         elif obj.type == vg.GeometryType.SEGMENT:
@@ -60,14 +71,19 @@ class VectorWindow:
         elif obj.type == vg.GeometryType.POLYGON:
             draw_polygon(obj, surface, color, self.transform_noorigin)
 
+    def draw_grid(self, grid, surface, color):
+        draw_grid(grid, surface, color, self.transform_noorigin)
+
     def draw(self, surface):
         if self.selected != -1:
-            if self.objects[self.selected].type == vg.GeometryType.POLYGON:
-                draw_linestring(self.objects[self.selected], surface, (255, 255, 0), 8, self.transform_noorigin)
+            if self.vector_objects[self.selected].type == vg.GeometryType.POLYGON:
+                draw_linestring(self.vector_objects[self.selected], surface, (255, 255, 0), 8, self.transform_noorigin)
             else:
-                self.draw_object(self.objects[self.selected], surface, (255, 255, 0), 8)
-        for idx, obj in enumerate(self.objects):
-            self.draw_object(obj, surface, self.colors[idx], 5)
+                self.draw_vector_object(self.vector_objects[self.selected], surface, (255, 255, 0), 8)
+        for idx, obj in enumerate(self.vector_objects):
+            self.draw_vector_object(obj, surface, self.vector_colors[idx], 5)
+        for idx, obj in enumerate(self.grids):
+            self.draw_grid(self.grids[idx], surface, self.grid_colormaps[idx])
 
     def point_near_object(self, pixel_point, obj, tolerance=6):
         world_point = self.detransform(pixel_point)
@@ -86,7 +102,7 @@ class VectorWindow:
         return False
 
     def select_object(self, mouse_click_location):
-        for idx, obj in enumerate(self.objects):
+        for idx, obj in enumerate(self.vector_objects):
             if self.point_near_object(mouse_click_location, obj):
                 self.selected = idx
                 return
@@ -132,12 +148,16 @@ if __name__ == '__main__':
     display = pygame.display.set_mode((800, 600))
     clock = pygame.time.Clock()
 
-    v_window = VectorWindow((10, 10), (20, 20), (25, 25), (750, 550))
+    v_window = GeometryWindow((10, 10), (20, 20), (25, 25), (750, 550))
+    v_window.isometrize_extent(0.5)
     construct_mode = 0
 
     test_grid = gr.RasterGrid(vg.Point(15., 15.), 10, 10, 50, tf.SimilarityTransform(theta=-math.pi / 12))
     for r, c in test_grid:
         test_grid.set_value(r, c, random.random())
+
+    v_window.grids.append(test_grid)
+    v_window.grid_colormaps.append(co.tricolor1)
 
     while True:
         for event in pygame.event.get():
@@ -151,25 +171,25 @@ if __name__ == '__main__':
                 if event.key == pygame.K_c:
                     x, y = v_window.detransform(pygame.mouse.get_pos())
                     if construct_mode == 0:
-                        v_window.objects.append(vg.Point(x, y))
-                        v_window.colors.append((random.randint(50, 255), random.randint(50, 255),
-                                                random.randint(50, 255)))
+                        v_window.vector_objects.append(vg.Point(x, y))
+                        v_window.vector_colors.append((random.randint(50, 255), random.randint(50, 255),
+                                                       random.randint(50, 255)))
                     elif construct_mode == 1 or construct_mode == 2:
-                        v_window.objects[-1].append_vertex(vg.Point(x, y))
+                        v_window.vector_objects[-1].append_vertex(vg.Point(x, y))
                 # pressing v enters or exits linestring construction mode
                 elif event.key == pygame.K_v:
                     if construct_mode != 1:
-                        v_window.objects.append(vg.LineString([]))
-                        v_window.colors.append((random.randint(50, 255), random.randint(50, 255),
-                                                random.randint(50, 255)))
+                        v_window.vector_objects.append(vg.LineString([]))
+                        v_window.vector_colors.append((random.randint(50, 255), random.randint(50, 255),
+                                                       random.randint(50, 255)))
                         construct_mode = 1
                     else:
                         construct_mode = 0
                 # pressing b enters or exits polygon construction mode
                 elif event.key == pygame.K_b:
                     if construct_mode != 2:
-                        v_window.objects.append(vg.Polygon([]))
-                        v_window.colors.append((random.randint(50, 255), random.randint(50, 255), random.randint(50, 255)))
+                        v_window.vector_objects.append(vg.Polygon([]))
+                        v_window.vector_colors.append((random.randint(50, 255), random.randint(50, 255), random.randint(50, 255)))
                         construct_mode = 2
                     else:
                         construct_mode = 0
@@ -202,13 +222,13 @@ if __name__ == '__main__':
         display.fill((0, 0, 0))
         draw_surface = display.subsurface((v_window.pixel_origin, v_window.pixel_extent))
         v_window.draw(draw_surface)
-        draw_grid(test_grid, draw_surface, co.tricolor2, v_window.transform_noorigin)
+        # draw_grid(test_grid, draw_surface, co.tricolor2, v_window.transform_noorigin)
         pygame.draw.rect(display, (255, 255, 255), (v_window.pixel_origin, v_window.pixel_extent), 2)
         # Draw most recently placed point if not in point construct mode
         if construct_mode != 0:
-            if len(v_window.objects[-1].vertices) > 0:
-                draw_point(v_window.objects[-1].vertices[-1], draw_surface, (255, 0, 0), 5, v_window.transform_noorigin)
-            if construct_mode == 2 and len(v_window.objects[-1].vertices) > 1:
-                draw_point(v_window.objects[-1].vertices[-2], draw_surface, (255, 255, 0), 5, v_window.transform_noorigin)
+            if len(v_window.vector_objects[-1].vertices) > 0:
+                draw_point(v_window.vector_objects[-1].vertices[-1], draw_surface, (255, 0, 0), 5, v_window.transform_noorigin)
+            if construct_mode == 2 and len(v_window.vector_objects[-1].vertices) > 1:
+                draw_point(v_window.vector_objects[-1].vertices[-2], draw_surface, (255, 255, 0), 5, v_window.transform_noorigin)
         pygame.display.update()
         clock.tick(20)

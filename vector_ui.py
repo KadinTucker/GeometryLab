@@ -1,10 +1,15 @@
+import math
 import random
 import sys
 
 import pygame
+import grid_rule as gr
+import transform as tf
 import vector_geom as vg
 import vector_query as vq
 
+def color_invert(in_color):
+    return 255 - in_color[0], 255 - in_color[1], 255 - in_color[2]
 
 def draw_point(point, surface, color, weight, transform_func):
     pygame.draw.circle(surface, color, transform_func(point.as_tuple()), weight)
@@ -21,6 +26,12 @@ def draw_polygon(polygon, surface, color, transform_func):
     if len(polygon.vertices) >= 3:
         pygame.draw.polygon(surface, color, [transform_func(v.as_tuple()) for v in polygon.vertices])
 
+def draw_grid(grid, surface, color, transform_func):
+    for r, c in grid:
+        draw_polygon(grid.get_support(r, c), surface, color, transform_func)
+    for r, c in grid:
+        draw_linestring(grid.get_support(r, c), surface, color_invert(color), 2, transform_func)
+
 class VectorWindow:
 
     def __init__(self):
@@ -31,7 +42,7 @@ class VectorWindow:
         self.objects = []
         self.colors = []
         self.selected = -1
-        self.prior_pixel_origin = self.pixel_origin
+        self.prior_world_origin = self.world_origin
         self.is_dragged = False
         self.clicked_location = self.pixel_origin
 
@@ -91,8 +102,10 @@ class VectorWindow:
 
     def drag_pan(self, mouse):
         if self.is_dragged:
-            self.pixel_origin = (self.prior_pixel_origin[0] - (self.clicked_location[0] - mouse[0]),
-                                 self.prior_pixel_origin[1] - (self.clicked_location[1] - mouse[1]))
+            delta = (self.clicked_location[0] - mouse[0], self.clicked_location[1] - mouse[1])
+            ratio = (self.world_extent[0] / self.pixel_extent[0], self.world_extent[1] / self.pixel_extent[1])
+            self.world_origin = (self.prior_world_origin[0] + delta[0] * ratio[0],
+                                 self.prior_world_origin[1] + delta[1] * ratio[0])
 
 
 if __name__ == '__main__':
@@ -102,6 +115,8 @@ if __name__ == '__main__':
 
     v_window = VectorWindow()
     construct_mode = 0
+
+    test_grid = gr.RasterGrid(vg.Point(50., 50.), 10, 10, 50, tf.SimilarityTransform(-math.pi / 12, 1.0))
 
     while True:
         for event in pygame.event.get():
@@ -135,6 +150,22 @@ if __name__ == '__main__':
                         construct_mode = 2
                     else:
                         construct_mode = 0
+                elif event.key == pygame.K_PLUS:
+                    # v_window.world_origin = (v_window.world_origin[0] + 10, v_window.world_origin[1] + 10)
+                    v_window.world_extent = (v_window.world_extent[0] - 20, v_window.world_extent[1] - 20)
+                    print(v_window.world_origin)
+                    print(v_window.world_extent)
+                    print(v_window.detransform((400, 300)))
+                elif event.key == pygame.K_MINUS:
+                    # v_window.world_origin = (v_window.world_origin[0] - 10, v_window.world_origin[1] - 10)
+                    v_window.world_extent = (v_window.world_extent[0] + 20, v_window.world_extent[1] + 20)
+                    print(v_window.world_origin)
+                    print(v_window.world_extent)
+                    print(v_window.detransform((400, 300)))
+                elif event.key == pygame.K_UP:
+                    test_grid.transform.theta += 0.05
+                elif event.key == pygame.K_DOWN:
+                    test_grid.transform.theta -= 0.05
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 v_window.select_object(pygame.mouse.get_pos())
                 v_window.is_dragged = True
@@ -143,10 +174,11 @@ if __name__ == '__main__':
                 v_window.drag_pan(pygame.mouse.get_pos())
             elif event.type == pygame.MOUSEBUTTONUP:
                 v_window.is_dragged = False
-                v_window.prior_pixel_origin = v_window.pixel_origin
+                v_window.prior_world_origin = v_window.world_origin
 
         display.fill((0, 0, 0))
         v_window.draw(display)
+        draw_grid(test_grid, display, (255, 0, 0), v_window.transform)
         # Draw most recently placed point if not in point construct mode
         if construct_mode != 0:
             if len(v_window.objects[-1].vertices) > 0:

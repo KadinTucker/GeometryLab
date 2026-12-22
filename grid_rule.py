@@ -1,3 +1,5 @@
+import math
+
 import transform as tf
 import vector_geom as vg
 
@@ -120,7 +122,6 @@ class RasterGrid(Grid):
     def get_support(self, r: int, c: int) -> vg.Polygon:
         """
         Gets the (transformed) rectangular support for the cell at the given row, column
-        Note that the support is only accurate if the transform is linear.
         """
         if not self.index_valid(r, c):
             raise ValueError(f"Error: invalid grid coordinate: {r}, {c}")
@@ -136,3 +137,34 @@ class RasterGrid(Grid):
             raise ValueError(f"Error: invalid grid coordinate: {r}, {c}")
         return r, c
 
+
+SQRT3 = math.sqrt(3)
+
+class HexGrid(Grid):
+    """
+    TODO: consider the different types of hex grid.
+    """
+    def __init__(self, origin: vg.Point, scale: float, n_rows: int, n_cols: int, transform=tf.transform_identity):
+        super().__init__(origin, scale, n_rows, n_cols)
+        self.transform = transform
+
+    def project(self, r: int, c: int) -> vg.Point:
+        if not self.index_valid(r, c):
+            raise ValueError(f"Error: invalid grid coordinate: {r}, {c}")
+        offset = self.transform(vg.Point((c + 0.5 * (r % 2)) * self.scale, r * self.scale * SQRT3 / 2))
+        return vg.Point(self.origin.x + offset.x, self.origin.y + offset.y)
+
+    def get_support(self, r: int, c: int) -> vg.Polygon:
+        """
+        Gets the (transformed) hexagonal support for the cell at the given row, column
+        """
+        if not self.index_valid(r, c):
+            raise ValueError(f"Error: invalid grid coordinate: {r}, {c}")
+        center = self.project(r, c)
+        offsets = [self.transform(vg.Point(0, self.scale / SQRT3)),
+                   self.transform(vg.Point(-self.scale / 2, self.scale / SQRT3 / 2)),
+                   self.transform(vg.Point(-self.scale / 2, -self.scale / SQRT3 / 2)),
+                   self.transform(vg.Point(0, -self.scale / SQRT3)),
+                   self.transform(vg.Point(self.scale / 2, -self.scale / SQRT3 / 2)),
+                   self.transform(vg.Point(self.scale / 2, self.scale / SQRT3 / 2))]
+        return vg.Polygon([vg.Point(center.x + o.x, center.y + o.y) for o in offsets])

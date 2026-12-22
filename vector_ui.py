@@ -5,6 +5,7 @@ import sys
 import pygame
 import color as co
 import grid_rule as gr
+import io_text as it
 import transform as tf
 import vector_geom as vg
 import vector_query as vq
@@ -32,9 +33,9 @@ def draw_polygon(polygon, surface, color, transform_func):
 def draw_grid(grid, surface, colormap, transform_func):
     for r, c in grid:
         draw_polygon(grid.get_support(r, c), surface, colormap(grid.get_value(r, c)).as_tuple(), transform_func)
-
     for r, c in grid:
-        draw_linestring(grid.get_support(r, c), surface, color_invert(colormap(grid.get_value(r, c)).as_tuple()), 2, transform_func)
+        draw_linestring(grid.get_support(r, c), surface,
+        color_invert(colormap(grid.get_value(r, c)).as_tuple()), 2, transform_func)
 
 class GeometryWindow:
 
@@ -149,15 +150,16 @@ if __name__ == '__main__':
     clock = pygame.time.Clock()
 
     v_window = GeometryWindow((10, 10), (20, 20), (25, 25), (750, 550))
-    v_window.isometrize_extent(0.5)
+    v_window.isometrize_extent()
     construct_mode = 0
 
-    test_grid = gr.RasterGrid(vg.Point(15., 15.), 10, 10, 50, tf.SimilarityTransform(theta=-math.pi / 12))
+    test_grid = gr.HexGrid(vg.Point(15., 15.), 1, 65, 50,
+                           tf.SimilarityTransform())
     for r, c in test_grid:
         test_grid.set_value(r, c, random.random())
 
     v_window.grids.append(test_grid)
-    v_window.grid_colormaps.append(co.tricolor1)
+    v_window.grid_colormaps.append(co.tricolor1.transformed(400, 1600))
 
     while True:
         for event in pygame.event.get():

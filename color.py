@@ -67,7 +67,14 @@ class ColorMap:
         factor = self.get_vmax() - vmin
         self.knots = [(k - vmin) / factor for k in self.knots]
 
+    def transformed(self, new_min, new_max):
+        vmin = self.get_vmin()
+        factor = self.get_vmax() - vmin
+        return ColorMap([new_min + (k - vmin) / factor * (new_max - new_min) for k in self.knots], self.colors)
+
     def __call__(self, at):
+        if at < self.knots[0]:
+            return self.colors[0]
         curr_idx = 0
         # Loop stops when the 'at' value exceeds the current knot (or all knots are checked)
         # Hence, the current knot ends up being that to the left of the 'at' value

@@ -15,7 +15,7 @@ class QuadTreeNode:
         self.topleft: vg.Point = topleft
         self.extent: vg.Point = extent
 
-        self.points: list[vg.Point] = []
+        self.points: list[tuple[vg.Point, int]] = []
 
         self.northwest: QuadTreeNode | None = None
         self.northeast: QuadTreeNode | None = None
@@ -38,7 +38,8 @@ class QuadTreeNode:
     def query_nearest(self, in_point: vg.Point):
         node_stack = [self]
         min_dist = -1
-        argmin_dist = None
+        min_point = None
+        min_idx = -1
         while len(node_stack) > 0:
             curr_node = node_stack.pop()
             # If no points have yet been found, or if the rectangle containing the search distance intersects
@@ -46,11 +47,12 @@ class QuadTreeNode:
             if min_dist == -1 or rect_intersects(vg.Point(in_point.x - min_dist, in_point.y - min_dist),
                                                  vg.Point(2 * min_dist, 2 * min_dist),
                                                  curr_node.topleft, curr_node.extent):
-                for p in curr_node.points:
+                for p, i in curr_node.points:
                     dist = vq.distance_point_point(p, in_point)
                     if dist < min_dist or min_dist == -1:
                         min_dist = dist
-                        argmin_dist = p
+                        min_point = p
+                        min_idx = i
 
                 # After checking all points in the node itself, also check its children, if they exist
                 if curr_node.northwest is not None:
@@ -58,16 +60,16 @@ class QuadTreeNode:
                     node_stack.append(curr_node.northeast)
                     node_stack.append(curr_node.southwest)
                     node_stack.append(curr_node.southeast)
-        return argmin_dist
+        return min_point, min_idx
 
-    def insert(self, point: vg.Point) -> bool:
+    def insert(self, point: vg.Point, value: int) -> bool:
         # If this node does not belong to this quad, do not add it.
         if not rect_contains(self.topleft, self.extent, point):
             return False
 
         # If this node has fewer than 4 points, add it to this node's points
         if len(self.points) < 4:
-            self.points.append(point)
+            self.points.append((point, value))
             return True
         # Otherwise, and if the node is not already subdivided, subdivide it
         elif self.northwest is None:
@@ -75,13 +77,13 @@ class QuadTreeNode:
 
         # Otherwise, try inserting the point to each of the four quads, which are guaranteed to exist if this
         # statement is reached
-        if self.northwest.insert(point):
+        if self.northwest.insert(point, value):
             return True
-        if self.southwest.insert(point):
+        if self.southwest.insert(point, value):
             return True
-        if self.northeast.insert(point):
+        if self.northeast.insert(point, value):
             return True
-        if self.southeast.insert(point):
+        if self.southeast.insert(point, value):
             return True
 
         # Catch-all response, which should be impossible to reach
@@ -108,8 +110,8 @@ if __name__ == "__main__":
     for pl in points_lists:
         qt = QuadTreeNode(vg.Point(0, 0), vg.Point(1, 1))
         ts = time.time()
-        for point in pl:
-            qt.insert(point)
+        for idx, point in enumerate(pl):
+            qt.insert(point, idx)
         te = time.time() - ts
         print(f"Construction, {len(pl)}: {te:.8f}")
         query_topleft = vg.Point(0.25, 0.25)

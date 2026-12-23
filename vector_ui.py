@@ -212,12 +212,14 @@ if __name__ == '__main__':
                 elif event.key == pygame.K_DOWN:
                     test_grid.transform.set_theta(test_grid.transform._theta - 0.05)
             elif event.type == pygame.MOUSEBUTTONDOWN:
-                v_window.select_object(pygame.mouse.get_pos())
-                v_window.prior_world_origin = v_window.world_origin
-                v_window.is_dragged = True
-                v_window.clicked_location = pygame.mouse.get_pos()
+                if pygame.rect.Rect(v_window.pixel_origin, v_window.pixel_extent).collidepoint(pygame.mouse.get_pos()):
+                    v_window.select_object(pygame.mouse.get_pos())
+                    v_window.prior_world_origin = v_window.world_origin
+                    v_window.is_dragged = True
+                    v_window.clicked_location = pygame.mouse.get_pos()
             elif event.type == pygame.MOUSEMOTION:
-                v_window.drag_pan(pygame.mouse.get_pos())
+                if pygame.rect.Rect(v_window.pixel_origin, v_window.pixel_extent).collidepoint(pygame.mouse.get_pos()):
+                    v_window.drag_pan(pygame.mouse.get_pos())
             elif event.type == pygame.MOUSEBUTTONUP:
                 v_window.is_dragged = False
 
